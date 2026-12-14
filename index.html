@@ -44,6 +44,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .drop.on{border-color:var(--acc)}
 .drop img{max-width:100%;max-height:260px;object-fit:contain}
 .drop small{color:var(--mute)}
+.tip{font-size:13px;color:var(--mute);margin:8px 0 0}
+#pv{display:none}
+.cw{position:relative;border-radius:12px;overflow:hidden;background:#11141a;touch-action:none;user-select:none}
+.cw img{display:block;width:100%;max-height:320px;object-fit:contain}
+.cw.crop{cursor:crosshair;outline:2px dashed var(--acc)}
+#sel{position:absolute;border:2px solid var(--acc);background:#ff5a1f22;box-shadow:0 0 0 9999px #000a;display:none}
+.pb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pb button{flex:1 1 120px}
 .lbl{font-size:14px;color:var(--mute);margin:16px 0 8px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#11141a;color:var(--ink);cursor:pointer;line-height:1.2}
@@ -67,10 +75,14 @@ model-viewer{width:100%;height:min(68vh,620px);min-height:380px;background:radia
 .pri{background:var(--ink);color:#111;border:0;border-radius:8px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
 .pri:disabled,.ghost:disabled{opacity:.4;cursor:not-allowed}
 .meta{font-size:13px;color:var(--mute)}
+.exp{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:12px;border-top:1px solid var(--line)}
+.exp label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.exp input,.exp select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#0f1217;color:var(--ink);padding:0 10px;font-size:16px}
+.exp input{width:120px}
 </style>
 <section class="hero">
   <h1>Sua foto vira um objeto 3D.</h1>
-  <p>Envie a foto de um produto, móvel ou peça. A IA remove o fundo, reconstrói o formato e pinta a textura. Você gira, confere e baixa em GLB.</p>
+  <p>Envie a foto de um produto, móvel ou peça. A IA remove o fundo, reconstrói o formato e pinta a textura. Você gira, confere e baixa em GLB, SketchUp, STL ou OBJ.</p>
 </section>
 
 <main class="app">
@@ -78,6 +90,14 @@ model-viewer{width:100%;height:min(68vh,620px);min-height:380px;background:radia
     <label class="drop" id="drop" for="file">
       <div id="dropIn"><strong>Arraste a foto aqui</strong><br><small>ou toque para escolher · JPG, PNG ou WEBP</small></div>
     </label>
+    <div id="pv">
+      <div class="cw" id="cw"><img id="pimg" alt="Foto escolhida"><div id="sel"></div></div>
+      <div class="pb">
+        <button class="ghost" id="cropB">Recortar área</button>
+        <button class="ghost" id="chg">Trocar foto</button>
+      </div>
+    </div>
+    <p class="tip">Funciona melhor com <b>um objeto por foto</b> (ou um conjunto colado, como armário + máquina + pia). Em foto de ambiente inteiro, recorte só a parte que você quer.</p>
     <input type="file" id="file" accept="image/*" hidden>
     <div class="lbl">Qualidade</div>
     <div class="seg" id="seg">
@@ -95,10 +115,16 @@ model-viewer{width:100%;height:min(68vh,620px);min-height:380px;background:radia
       <model-viewer id="mv" camera-controls auto-rotate shadow-intensity="1" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" touch-action="pan-y" alt="Objeto 3D gerado"></model-viewer>
       <div class="empty" id="empty">O objeto 3D aparece aqui.<br>Arraste para girar, use dois dedos ou a roda do mouse para aproximar.</div>
     </div>
-    <div class="tools">
-      <button class="pri" id="dl" disabled>Baixar GLB</button>
+    <div class="exp">
+      <label>Medida real do maior lado (cm)<input id="cm" type="number" min="1" step="1" placeholder="ex.: 180" inputmode="decimal"></label>
+      <label>Formato<select id="fmt">
+        <option value="glb">GLB (web, celular, Blender)</option>
+        <option value="skp">SketchUp (.dae + textura, em .zip)</option>
+        <option value="stl">STL (impressão 3D, em mm)</option>
+        <option value="obj">OBJ (outros programas)</option>
+      </select></label>
+      <button class="pri" id="dl" disabled>Baixar</button>
       <button class="ghost" id="ar" disabled>Ver no ambiente (AR)</button>
-      <span class="sp"></span>
       <span class="meta" id="meta"></span>
     </div>
   </section>
@@ -163,7 +189,7 @@ function setFile(f){
   if(!f||!f.type.startsWith('image/')){say('Esse arquivo não é uma imagem.',true);return}
   fileBlob=f;
   const r=new FileReader();
-  r.onload=()=>{thumb=r.result;$('dropIn').innerHTML='';const im=new Image();im.src=thumb;im.alt='Foto escolhida';$('dropIn').append(im);};
+  r.onload=()=>{thumb=r.result;$('pimg').src=thumb;drop.style.display='none';$('pv').style.display='block';endCrop()};
   r.readAsDataURL(f);
   go.disabled=false;say('Foto pronta. Clique em Gerar 3D.');
 }
@@ -172,6 +198,30 @@ file.onchange=()=>setFile(file.files[0]);
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
 drop.addEventListener('drop',ev=>setFile(ev.dataTransfer.files[0]));
 document.addEventListener('paste',ev=>{const it=[...ev.clipboardData.items].find(i=>i.type.startsWith('image/'));if(it)setFile(it.getAsFile())});
+
+// ---------- recorte ----------
+const cw=$('cw'),sel=$('sel'),pimg=$('pimg');let cropOn=false,box=null,start=null;
+$('chg').onclick=()=>file.click();
+function endCrop(){cropOn=false;box=null;cw.classList.remove('crop');sel.style.display='none';$('cropB').textContent='Recortar área'}
+function imgRect(){const r=pimg.getBoundingClientRect(),nw=pimg.naturalWidth,nh=pimg.naturalHeight,k=Math.min(r.width/nw,r.height/nh),w=nw*k,h=nh*k;return{x:r.left+(r.width-w)/2,y:r.top+(r.height-h)/2,w,h,k}}
+$('cropB').onclick=async()=>{
+  if(!cropOn){cropOn=true;cw.classList.add('crop');$('cropB').textContent='Aplicar recorte';say('Arraste sobre a foto para marcar a área.');return}
+  if(!box||box.w<10||box.h<10){endCrop();say('Recorte cancelado.');return}
+  const R=imgRect(),c=document.createElement('canvas');
+  const sx=(box.x-R.x)/R.k,sy=(box.y-R.y)/R.k,sw=box.w/R.k,sh=box.h/R.k;
+  c.width=Math.round(sw);c.height=Math.round(sh);c.getContext('2d').drawImage(pimg,sx,sy,sw,sh,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/png'));
+  setFile(new File([b],'recorte.png',{type:'image/png'}));say('Recorte aplicado. Clique em Gerar 3D.');
+};
+cw.addEventListener('pointerdown',e=>{if(!cropOn)return;cw.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY};box=null});
+cw.addEventListener('pointermove',e=>{
+  if(!cropOn||!start)return;const R=imgRect(),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const x1=cl(Math.min(start.x,e.clientX),R.x,R.x+R.w),y1=cl(Math.min(start.y,e.clientY),R.y,R.y+R.h);
+  const x2=cl(Math.max(start.x,e.clientX),R.x,R.x+R.w),y2=cl(Math.max(start.y,e.clientY),R.y,R.y+R.h);
+  box={x:x1,y:y1,w:x2-x1,h:y2-y1};const C=cw.getBoundingClientRect();
+  Object.assign(sel.style,{display:'block',left:(x1-C.left)+'px',top:(y1-C.top)+'px',width:box.w+'px',height:box.h+'px'});
+});
+cw.addEventListener('pointerup',()=>{start=null});
 
 $('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;quality=b.dataset.q;for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b)};
 
@@ -283,7 +333,70 @@ function show(item){
   $('meta').textContent=`${item.glb.size>1048576?(item.glb.size/1048576).toFixed(1)+' MB':Math.ceil(item.glb.size/1024)+' KB'} · ${item.date}`;
   for(const b of $('hist').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.id==item.id);
 }
-$('dl').onclick=()=>{if(!current)return;const a=document.createElement('a');a.href=objUrl;a.download=`renderia-${current.id}.glb`;document.body.append(a);a.click();a.remove()};
+function saveBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+const T='https://cdn.jsdelivr.net/npm/three@0.147.0/';
+const LIBS=[T+'build/three.min.js',T+'examples/js/loaders/GLTFLoader.js',T+'examples/js/exporters/GLTFExporter.js',T+'examples/js/exporters/ColladaExporter.js',T+'examples/js/exporters/STLExporter.js',T+'examples/js/exporters/OBJExporter.js','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
+let libsP=null;
+function loadLibs(){return libsP||(libsP=LIBS.reduce((p,src)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('não carregou '+src));document.head.append(s)})),Promise.resolve()))}
+
+// Monta o objeto já escalado: zUp=true deixa "em pé" para SketchUp/STL; flipV ajusta a textura para Collada/OBJ.
+async function buildObject(item,{zUp,flipV,unit}){
+  await loadLibs();
+  const buf=await item.glb.arrayBuffer();
+  const gltf=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no));
+  const root=gltf.scene;root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3());
+  const cm=parseFloat($('cm').value);
+  const scale=(cm>0?(cm/100)/Math.max(size.x,size.y,size.z):1)*unit;
+  const ctr=box.getCenter(new THREE.Vector3());
+  const M=new THREE.Matrix4().makeTranslation(-ctr.x,-box.min.y,-ctr.z);
+  const S=new THREE.Matrix4().makeScale(scale,scale,scale);
+  const Rz=new THREE.Matrix4().makeRotationX(Math.PI/2);
+  const out=new THREE.Group();
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);g.applyMatrix4(M);g.applyMatrix4(S);if(zUp)g.applyMatrix4(Rz);
+    if(flipV&&g.attributes.uv){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));uv.needsUpdate=true}
+    g.computeVertexNormals();
+    const m=o.material;
+    const mat=zUp?new THREE.MeshLambertMaterial({map:m.map||null,color:m.map?0xffffff:(m.color||new THREE.Color(0xcccccc))}):m;
+    if(mat.map)mat.map.name='textura';
+    const mesh=new THREE.Mesh(g,mat);mesh.name='RenderIA';out.add(mesh);
+  });
+  out.updateMatrixWorld(true);
+  return{obj:out,meters:(cm>0?cm/100:Math.max(size.x,size.y,size.z))};
+}
+
+$('dl').onclick=async()=>{
+  if(!current)return;
+  const fmt=$('fmt').value,cmv=parseFloat($('cm').value),base=`renderia-${current.id}`;
+  $('dl').disabled=true;
+  try{
+    if(fmt==='glb'&&!(cmv>0)){saveBlob(current.glb,base+'.glb');return}
+    say('Preparando o arquivo…');
+    if(fmt==='glb'){
+      const{obj}=await buildObject(current,{zUp:false,flipV:false,unit:1});
+      const ab=await new Promise((ok,no)=>new THREE.GLTFExporter().parse(obj,ok,no,{binary:true}));
+      saveBlob(new Blob([ab],{type:'model/gltf-binary'}),base+'.glb');
+    }else if(fmt==='skp'){
+      const{obj,meters}=await buildObject(current,{zUp:true,flipV:true,unit:1});
+      const res=new THREE.ColladaExporter().parse(obj,null,{textureDirectory:'texturas',upAxis:'Z_UP',unitName:'meter',unitMeter:1});
+      const zip=new JSZip();zip.file(base+'.dae',res.data);
+      for(const t of res.textures)zip.file(`${t.directory}${t.name}.${t.ext}`,t.data);
+      zip.file('COMO-ABRIR-NO-SKETCHUP.txt',`1. Descompacte esta pasta (não abra o .dae de dentro do zip).\r\n2. No SketchUp: Arquivo > Importar.\r\n3. Escolha o tipo "COLLADA (*.dae)" e selecione ${base}.dae.\r\n4. Clique no lugar do modelo. A textura vem da pasta "texturas".\r\nMedida do maior lado: ${(meters*100).toFixed(0)} cm.\r\nGerado pelo RenderIA.`);
+      saveBlob(await zip.generateAsync({type:'blob'}),base+'-sketchup.zip');
+    }else if(fmt==='stl'){
+      const{obj}=await buildObject(current,{zUp:true,flipV:false,unit:1000});
+      const dv=new THREE.STLExporter().parse(obj,{binary:true});
+      saveBlob(new Blob([dv],{type:'model/stl'}),base+'.stl');
+    }else{
+      const{obj}=await buildObject(current,{zUp:false,flipV:true,unit:1});
+      saveBlob(new Blob([new THREE.OBJExporter().parse(obj)],{type:'text/plain'}),base+'.obj');
+    }
+    say('Arquivo baixado.');
+  }catch(e){console.error(e);say('Não foi possível exportar: '+rawMsg(e).slice(0,160),true)}
+  finally{$('dl').disabled=false}
+};
 $('ar').onclick=()=>{if(mv.canActivateAR)mv.activateAR();else say('AR funciona no celular (Android com Chrome ou iPhone).',true)};
 
 // ---------- histórico salvo no navegador (IndexedDB) ----------
