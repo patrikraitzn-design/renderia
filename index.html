@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RenderIA — Foto para objeto 3D</title>
+<meta name="description" content="RenderIA transforma uma foto em um objeto 3D com textura, pronto para baixar em GLB.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<style>
+:root{--bg:#0d0f13;--panel:#161a21;--line:#262c36;--ink:#eef1f5;--mute:#98a2b3;--acc:#ff5a1f;--ok:#2fd27a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1240px;margin:auto;padding:18px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:24px;letter-spacing:-.02em}
+.logo b{color:var(--acc)}
+.logo svg{width:34px;height:34px}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.ghost:hover{border-color:var(--mute)}
+</style>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 36 12v16L20 37 4 28V12Z" fill="none" stroke="#ff5a1f" stroke-width="3" stroke-linejoin="round"/><path d="M4 12l16 9 16-9M20 21v16" fill="none" stroke="#eef1f5" stroke-width="2.4" stroke-linejoin="round"/></svg>
+    <span>Render<b>IA</b></span>
+  </div>
+  <button class="ghost" id="btnCfg">Configurações</button>
+</header>
+
+<style>
+.hero{max-width:1240px;margin:auto;padding:4px 16px 16px}
+.hero h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--mute);max-width:62ch}
+.app{max-width:1240px;margin:auto;padding:0 16px 24px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:12px;min-height:220px;padding:14px;cursor:pointer;position:relative;overflow:hidden;background:#11141a}
+.drop.on{border-color:var(--acc)}
+.drop img{max-width:100%;max-height:260px;object-fit:contain}
+.drop small{color:var(--mute)}
+.lbl{font-size:14px;color:var(--mute);margin:16px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#11141a;color:var(--ink);cursor:pointer;line-height:1.2}
+.seg button small{display:block;color:var(--mute);font-size:12px}
+.seg button[aria-pressed=true]{border-color:var(--acc);background:#2a1a13}
+.go{width:100%;margin-top:16px;min-height:52px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;cursor:pointer}
+.go:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.status{margin-top:12px;font-size:14px;color:var(--mute);min-height:22px}
+.status.err{color:#ff8a7a}
+.bar{height:6px;border-radius:3px;background:#232833;margin-top:8px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.bar.ind i{width:35%!important;animation:slide 1.4s infinite ease-in-out}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.view{display:flex;flex-direction:column;padding:0;overflow:hidden}
+model-viewer{width:100%;height:min(68vh,620px);min-height:380px;background:radial-gradient(circle at 50% 40%,#1f2530,#0d0f13 75%);--poster-color:transparent}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);pointer-events:none;padding:20px}
+.vwrap{position:relative}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:center}
+.tools .sp{flex:1}
+.pri{background:var(--ink);color:#111;border:0;border-radius:8px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
+.pri:disabled,.ghost:disabled{opacity:.4;cursor:not-allowed}
+.meta{font-size:13px;color:var(--mute)}
+</style>
+<section class="hero">
+  <h1>Sua foto vira um objeto 3D.</h1>
+  <p>Envie a foto de um produto, móvel ou peça. A IA remove o fundo, reconstrói o formato e pinta a textura. Você gira, confere e baixa em GLB.</p>
+</section>
+
+<main class="app">
+  <section class="card">
+    <label class="drop" id="drop" for="file">
+      <div id="dropIn"><strong>Arraste a foto aqui</strong><br><small>ou toque para escolher · JPG, PNG ou WEBP</small></div>
+    </label>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="lbl">Qualidade</div>
+    <div class="seg" id="seg">
+      <button data-q="rapido" aria-pressed="false">Rápido<small>~1 min</small></button>
+      <button data-q="padrao" aria-pressed="true">Padrão<small>~2 min</small></button>
+      <button data-q="maximo" aria-pressed="false">Máximo<small>~4 min</small></button>
+    </div>
+    <button class="go" id="go" disabled>Gerar 3D</button>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="status" id="st">Escolha uma foto para começar.</div>
+  </section>
+
+  <section class="card view">
+    <div class="vwrap">
+      <model-viewer id="mv" camera-controls auto-rotate shadow-intensity="1" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" touch-action="pan-y" alt="Objeto 3D gerado"></model-viewer>
+      <div class="empty" id="empty">O objeto 3D aparece aqui.<br>Arraste para girar, use dois dedos ou a roda do mouse para aproximar.</div>
+    </div>
+    <div class="tools">
+      <button class="pri" id="dl" disabled>Baixar GLB</button>
+      <button class="ghost" id="ar" disabled>Ver no ambiente (AR)</button>
+      <span class="sp"></span>
+      <span class="meta" id="meta"></span>
+    </div>
+  </section>
+</main>
+
+<style>
+.hist{max-width:1240px;margin:auto;padding:0 16px 32px}
+.hist h2{font-size:20px;margin:0 0 10px}
+.row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.row button{flex:none;width:110px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px;color:var(--ink);cursor:pointer;text-align:left;font-size:12px}
+.row button[aria-current=true]{border-color:var(--acc)}
+.row img{width:100%;height:80px;object-fit:contain;display:block;margin-bottom:4px}
+.none{color:var(--mute);font-size:14px}
+</style>
+<section class="hist">
+  <h2>Seus objetos</h2>
+  <div class="row" id="hist"><span class="none">Nenhum objeto ainda. Eles ficam salvos neste navegador.</span></div>
+</section>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+footer div{max-width:1240px;margin:auto;padding:16px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:480px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:#000a}
+dialog h3{margin:0 0 8px}
+dialog p{color:var(--mute);font-size:14px;margin:0 0 12px}
+dialog input{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:#0f1217;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:12px}
+dialog .act{display:flex;gap:8px;justify-content:flex-end}
+dialog a{color:var(--acc)}
+</style>
+<footer><div>RenderIA · motor de IA: TRELLIS.2 (Microsoft, código aberto) rodando gratuitamente no Hugging Face. O uso gratuito tem uma cota diária de GPU.</div></footer>
+
+<dialog id="cfg">
+  <h3>Configurações</h3>
+  <p>Opcional: cole aqui um token gratuito do Hugging Face para ganhar mais cota diária e menos fila. Crie em <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> (tipo “Read”). Ele fica salvo só neste navegador.</p>
+  <label for="tok" class="lbl" style="display:block;margin-top:0">Token do Hugging Face</label>
+  <input id="tok" placeholder="hf_..." autocomplete="off">
+  <label for="spc" class="lbl" style="display:block;margin-top:0">Motor (Space do Hugging Face)</label>
+  <input id="spc" value="microsoft/TRELLIS.2">
+  <div class="act"><button class="ghost" id="cfgX">Cancelar</button><button class="pri" id="cfgOk">Salvar</button></div>
+</dialog>
+
+<script type="module">
+import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client@2.8.0/dist/browser.js";
+{
+const $=id=>document.getElementById(id);
+const st=$('st'),bar=$('bar'),go=$('go'),mv=$('mv');
+const LS={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const PRESETS={
+  rapido:{res:"512",steps:8,dec:150000,tex:1024},
+  padrao:{res:"1024",steps:12,dec:300000,tex:2048},
+  maximo:{res:"1536",steps:12,dec:500000,tex:4096}
+};
+let quality='padrao',fileBlob=null,thumb='',current=null,client=null,clientKey='';
+
+// ---------- estado da tela ----------
+function say(t,err=false){st.textContent=t;st.className='status'+(err?' err':'')}
+function progress(p){bar.style.display='block';if(p==null){bar.classList.add('ind')}else{bar.classList.remove('ind');bar.firstElementChild.style.width=Math.round(p*100)+'%'}}
+function done(){bar.style.display='none';bar.classList.remove('ind')}
+
+// ---------- escolha da foto ----------
+const drop=$('drop'),file=$('file');
+function setFile(f){
+  if(!f||!f.type.startsWith('image/')){say('Esse arquivo não é uma imagem.',true);return}
+  fileBlob=f;
+  const r=new FileReader();
+  r.onload=()=>{thumb=r.result;$('dropIn').innerHTML='';const im=new Image();im.src=thumb;im.alt='Foto escolhida';$('dropIn').append(im);};
+  r.readAsDataURL(f);
+  go.disabled=false;say('Foto pronta. Clique em Gerar 3D.');
+}
+file.onchange=()=>setFile(file.files[0]);
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>setFile(ev.dataTransfer.files[0]));
+document.addEventListener('paste',ev=>{const it=[...ev.clipboardData.items].find(i=>i.type.startsWith('image/'));if(it)setFile(it.getAsFile())});
+
+$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;quality=b.dataset.q;for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b)};
+
+// ---------- configurações ----------
+const cfg=$('cfg');
+$('btnCfg').onclick=()=>{$('tok').value=LS.get('rz_tok','');$('spc').value=LS.get('rz_space','microsoft/TRELLIS.2');cfg.showModal()};
+$('cfgX').onclick=()=>cfg.close();
+$('cfgOk').onclick=()=>{
+  const t=$('tok').value.trim();
+  if(t&&!t.startsWith('hf_')){alertBox('O token precisa começar com hf_');return}
+  LS.set('rz_tok',t);LS.set('rz_space',$('spc').value.trim()||'microsoft/TRELLIS.2');client=null;cfg.close();say('Configurações salvas.');
+};
+function alertBox(t){say(t,true)}
+
+// ---------- conexão com o motor ----------
+async function getClient(){
+  const space=LS.get('rz_space','microsoft/TRELLIS.2'),tok=LS.get('rz_tok','');
+  const key=space+'|'+tok;
+  if(client&&clientKey===key)return client;
+  const opts={events:['data','status']};
+  if(tok)opts.token=tok;
+  client=await Client.connect(space,opts);clientKey=key;return client;
+}
+
+function friendly(e){
+  const m=String(e?.message||e||'');
+  if(/quota|GPU|ZeroGPU|exceeded/i.test(m))return 'A cota gratuita de GPU acabou por agora. Tente mais tarde ou coloque um token do Hugging Face em Configurações.';
+  if(/sleep|paused|NOT_FOUND|BUILD|RUNTIME|could not|Failed to fetch|connect/i.test(m))return 'O motor de IA está indisponível agora (pode estar dormindo ou em manutenção). Tente de novo em alguns minutos.';
+  return 'Não foi possível gerar: '+m.slice(0,160);
+}
+
+async function run(app,endpoint,data){
+  const job=app.submit(endpoint,data);
+  let out=null;
+  for await(const msg of job){
+    if(msg.type==='status'){
+      if(msg.stage==='pending'&&msg.position!=null){say(`Na fila: posição ${msg.position+1}${msg.eta?` · cerca de ${Math.ceil(msg.eta)} s`:''}`);progress(null)}
+      else if(msg.stage==='generating'||msg.stage==='pending'){
+        const p=msg.progress_data?.[0];
+        if(p&&p.length){progress(p.index/p.length);say(`${p.desc||'Gerando'}: ${p.index}/${p.length}`)}else progress(null);
+      }
+      else if(msg.stage==='error')throw new Error(msg.message||'erro no motor');
+      if(msg.stage==='complete')break;
+    }else if(msg.type==='data'){out=msg.data}
+  }
+  if(!out)throw new Error('o motor não devolveu resultado');
+  return out;
+}
+
+const fdUrl=v=>typeof v==='string'?v:(v?.url||v?.value?.url||v?.path);
+
+go.onclick=async()=>{
+  if(!fileBlob)return;
+  go.disabled=true;const t0=Date.now();
+  try{
+    say('Conectando ao motor de IA…');progress(null);
+    const app=await getClient();
+    say('Removendo o fundo da foto…');
+    const pre=await run(app,'/preprocess_image',[fileBlob]);
+    const preUrl=fdUrl(pre[0]);
+    const preBlob=await (await fetch(preUrl)).blob();
+    const P=PRESETS[quality],seed=Math.floor(Math.random()*2147483647);
+    say('Reconstruindo o objeto em 3D…');
+    const res=await run(app,'/generate_glb',[preBlob,seed,P.res,7.5,0.7,P.steps,5.0,7.5,0.5,P.steps,3.0,1.0,0.0,P.steps,3.0,P.dec,P.tex]);
+    const glbUrl=fdUrl(res[0]);
+    say('Baixando o modelo…');
+    const glb=await (await fetch(glbUrl)).blob();
+    const item={id:Date.now(),date:new Date().toLocaleString('pt-BR'),thumb,glb,q:quality,secs:Math.round((Date.now()-t0)/1000)};
+    await dbPut(item);show(item);renderHist();
+    say(`Pronto em ${item.secs} s.`);
+  }catch(e){console.error(e);say(friendly(e),true)}
+  finally{done();go.disabled=!fileBlob}
+};
+
+// ---------- visualização e download ----------
+let objUrl='';
+function show(item){
+  current=item;if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(item.glb);mv.src=objUrl;$('empty').style.display='none';
+  $('dl').disabled=false;$('ar').disabled=false;
+  $('meta').textContent=`${item.glb.size>1048576?(item.glb.size/1048576).toFixed(1)+' MB':Math.ceil(item.glb.size/1024)+' KB'} · ${item.date}`;
+  for(const b of $('hist').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.id==item.id);
+}
+$('dl').onclick=()=>{if(!current)return;const a=document.createElement('a');a.href=objUrl;a.download=`renderia-${current.id}.glb`;document.body.append(a);a.click();a.remove()};
+$('ar').onclick=()=>{if(mv.canActivateAR)mv.activateAR();else say('AR funciona no celular (Android com Chrome ou iPhone).',true)};
+
+// ---------- histórico salvo no navegador (IndexedDB) ----------
+let db=null;
+function openDb(){return new Promise(r=>{try{const q=indexedDB.open('renderia',1);q.onupgradeneeded=()=>q.result.createObjectStore('obj',{keyPath:'id'});q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch{r()}})}
+function dbPut(it){return new Promise(r=>{if(!db)return r();const t=db.transaction('obj','readwrite');t.objectStore('obj').put(it);t.oncomplete=r;t.onerror=r})}
+function dbAll(){return new Promise(r=>{if(!db)return r([]);const q=db.transaction('obj').objectStore('obj').getAll();q.onsuccess=()=>r(q.result.sort((a,b)=>b.id-a.id));q.onerror=()=>r([])})}
+let items=[];
+async function renderHist(){
+  items=await dbAll();const h=$('hist');
+  if(!items.length){h.innerHTML='<span class="none">Nenhum objeto ainda. Eles ficam salvos neste navegador.</span>';return}
+  h.innerHTML='';
+  for(const it of items){
+    const b=document.createElement('button');b.dataset.id=it.id;
+    const im=new Image();im.src=it.thumb;im.alt='';
+    const s=document.createElement('span');s.textContent=it.date;
+    b.append(im,s);b.onclick=()=>show(it);
+    if(current&&current.id===it.id)b.setAttribute('aria-current','true');
+    h.append(b);
+  }
+}
+openDb().then(renderHist);
+}
+</script>
+</body>
+</html>
